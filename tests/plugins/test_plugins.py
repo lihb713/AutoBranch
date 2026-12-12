@@ -676,3 +676,31 @@ def test_ssh_create_session_become_root_uses_shell(monkeypatch):
     )
     assert plain.ok
     assert plain.value.pool_key != session.value.pool_key
+
+
+def test_ssh_read_channel_drains_data_after_exit_status():
+    class LateChannel(_FakeChannel):
+        def __init__(self):
+            super().__init__(b"", exit_ready=True)
+            self._calls = 0
+
+        def recv_ready(self):
+            self._calls += 1
+            return self._calls == 2
+
+        def recv(self, _size):
+            return b"tail\n"
+
+        def recv_stderr_ready(self):
+            return False
+
+    from autobranch.plugins.ssh import SSHPlugin
+
+    out, err, code, exited, timed_out = SSHPlugin._read_channel(
+        LateChannel(), timeout=0.1, require_exit=True
+    )
+    assert out == "tail\n"
+    assert err == ""
+    assert code == 0
+    assert exited is True
+    assert timed_out is False

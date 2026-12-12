@@ -292,6 +292,7 @@ ForEach 跨轮累积时，需要一个能不断传递的容器。早期实现用
 | `transform.length` | `value` | `length: int` |
 | `transform.keys` | `data: object` | `keys: array` |
 | `transform.values` | `data: object` | `values: array` |
+| `transform.flatten_dict` | `data: object` | `entries: array` |
 | `transform.compare` | `a`, `b`, `op?`, `ignore_case?` | `result: bool` |
 | `transform.to_string` | `value` | `text: str` |
 | `transform.to_int` | `value` | `value: int` |
@@ -323,7 +324,7 @@ n2:
 
 `append` / `dict_set` 返回 JSON **字符串**，适合 ForEach 跨轮累积；如果只是普通 list/dict，优先直接使用 `array` / `object` 变量。
 
-`find_one` 默认返回 `target_field`；设置 `return_record: true` 返回完整匹配记录。`join_field` 默认严格相等；跨系统 ID 常见 str/int 混用时设置 `loose_match: true`，按 `str(a) == str(b)` 匹配。
+`find_one` 默认返回 `target_field`；设置 `return_record: true` 返回完整匹配记录。`flatten_dict` 将嵌套 dict/list 展平为 `{key, value}` 列表（如 `a.b`、`list[0]`）。`join_field` 默认严格相等；跨系统 ID 常见 str/int 混用时设置 `loose_match: true`，按 `str(a) == str(b)` 匹配。
 
 ## 5. SSH 插件 `ssh`
 
@@ -392,7 +393,7 @@ n3:
 - `create_session` 按连接参数复用会话（密码/密钥只以摘要参与缓存 key）；引用计数归零才关闭；
 - 跳板机共享会话的 shell 命令会串行执行，避免多个 worker 交织同一 PTY；
 - 空闲池清理为惰性执行，不启动后台线程；
-- 非交互命令等待 exit-status，非零退出码算失败；
+- 非交互命令等待 exit-status，非零退出码算失败；退出后仍会读尽 stdout/stderr 残留缓冲，避免大输出尾部丢失；
 - `interactive=true` 使用 PTY，返回 `channel_id` 供后续 send/read。
 
 ## 6. 文件插件 `file`

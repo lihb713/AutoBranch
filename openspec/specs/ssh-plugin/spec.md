@@ -62,3 +62,6 @@ SSH 插件 SHALL 提供 `upload_file` / `download_file` 单文件互通，以及
 
 
 SSH `create_session` SHALL support `become={user?, pwd?, method?}`：登录后通过 `sudo -S su -` 或 `su -` 切换用户，并将会话的工作 shell 设为目标用户 shell；become 应参与会话池 key。
+
+
+SSH 非交互命令退出后 SHALL 继续 drain stdout/stderr 缓冲，避免 exit-status 与数据事件乱序造成大输出截断。

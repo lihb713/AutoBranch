@@ -47,3 +47,29 @@ def test_parallel_invalid_options():
     messages = " ".join(issue.message for issue in result.checks.issues)
     assert "max_concurrency" in messages
     assert "collect" in messages
+
+
+def test_parallel_body_outputs_are_known_after_node():
+    result = parse(
+        DocumentSource(
+            id="t",
+            data="""tree: t
+nodes:
+  n1: {type: Root, body: seq}
+  seq: {type: Sequence, actions: [n2, n4]}
+  n2:
+    type: Parallel
+    variables: {item: "[1,2]"}
+    body: n3
+  n3:
+    type: FunctionCall
+    function: compute.add
+    args: ["1", "2"]
+    returns: {register_result: int}
+  n4: {type: Action, description: "处理 Param.register_result"}
+root: n1
+""",
+        ),
+        None,
+    )
+    assert result.checks.ok, result.checks.issues

@@ -1498,6 +1498,18 @@ class SSHPlugin(PluginBase):
             elif now - last_data > timeout:
                 break
             time.sleep(0.02)
+        # paramiko 的 exit-status 与 stdout/stderr 数据事件顺序不保证；
+        # exit_status_ready 可能先到，随后仍有缓冲数据需要读尽。
+        if exited or timed_out:
+            while True:
+                has_out = channel.recv_ready()
+                has_err = channel.recv_stderr_ready()
+                if has_out:
+                    out.append(channel.recv(65536).decode("utf-8", "replace"))
+                if has_err:
+                    err.append(channel.recv_stderr(65536).decode("utf-8", "replace"))
+                if not has_out and not has_err:
+                    break
         code = 0
         if exited:
             try:

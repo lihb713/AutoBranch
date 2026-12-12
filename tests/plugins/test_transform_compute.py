@@ -244,3 +244,16 @@ def test_transform_find_one_return_record():
         },
     )
     assert record.value == {"id": 2, "name": "b"}
+
+
+def test_transform_flatten_dict():
+    reg = _transform()
+    result = reg.call(
+        "transform.flatten_dict",
+        {"data": {"a": {"b": {"c": 1}}, "list": ["x", None]}},
+    )
+    assert result.value == [
+        {"key": "a.b.c", "value": "1"},
+        {"key": "list[0]", "value": "x"},
+        {"key": "list[1]", "value": ""},
+    ]

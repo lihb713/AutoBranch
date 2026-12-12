@@ -291,7 +291,7 @@ def _collect_output_assignment_names_ir(node: Node) -> set[str]:
         if node.until is not None:
             names |= _collect_output_assignment_names_ir(node.until)
         names |= _collect_output_assignment_names_ir(node.body)
-    elif isinstance(node, ForEachNode):
+    elif isinstance(node, (ForEachNode, ParallelNode)):
         if node.body is not None:
             names |= _collect_output_assignment_names_ir(node.body)
     return names

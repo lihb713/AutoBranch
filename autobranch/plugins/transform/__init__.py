@@ -578,6 +578,41 @@ class TransformPlugin(PluginBase):
         return FunctionResult.success(list(data.values()))
 
     @engine_function(
+        name="flatten_dict",
+        description=(
+            "将嵌套字典展平为 dot-notation 键值对列表；"
+            "列表用 [i] 展开，叶子值转字符串"
+        ),
+        parameters=_params(
+            ("data",),
+            data={"type": "object", "description": "嵌套字典"},
+        ),
+        returns={"entries": "array"},
+    )
+    def flatten_dict(self, data: dict) -> FunctionResult:
+        if not isinstance(data, dict):
+            return _failure("data 必须是字典")
+
+        def _flatten(obj: Any, prefix: str, out: list[dict]) -> None:
+            if isinstance(obj, dict):
+                for key, value in obj.items():
+                    _flatten(value, f"{prefix}.{key}" if prefix else str(key), out)
+            elif isinstance(obj, list):
+                for index, value in enumerate(obj):
+                    _flatten(value, f"{prefix}[{index}]", out)
+            else:
+                out.append(
+                    {
+                        "key": prefix,
+                        "value": "" if obj is None else str(obj),
+                    }
+                )
+
+        entries: list[dict] = []
+        _flatten(data, "", entries)
+        return FunctionResult.success(entries)
+
+    @engine_function(
         name="compare",
         description=(
             "比较两个值，op 支持 eq/ne/gt/ge/lt/le/contains/startswith/endswith，"

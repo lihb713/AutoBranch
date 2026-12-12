@@ -43,7 +43,7 @@
 
 - 路径/索引/键：`get_path(data, path)`（如 `0.a.b.1` / `a[0].b[-1]`）、`get_index`、`get_key`；可选 `required=false` + `default`。
 - 字符串：`split` / `join` / `contains` / `index_of` / `replace` / `strip` / `concat`（a~e 顺序拼接）/ `format`（`{name}` 模板 + values 字典）。
-- 容器：`length` / `slice` / `keys` / `values`；列表记录：`project` / `filter_eq` / `find_one`（可 return_record）/ `join_field` / `rename_fields`；`join_field(loose_match=true)` 使用字符串比较兼容 ID 类型差异。
+- 容器：`length` / `slice` / `keys` / `values` / `flatten_dict`；列表记录：`project` / `filter_eq` / `find_one`（可 return_record）/ `join_field` / `rename_fields`；`join_field(loose_match=true)` 使用字符串比较兼容 ID 类型差异。
 - 转换：`to_string` / `to_int` / `to_number` / `to_bool` / `json_parse` / `json_dumps`。
 - 比较：`compare(a, b, op, ignore_case)`，支持 `eq/ne/gt/ge/lt/le/contains/startswith/endswith`。
 - 正则：`regex_match` / `regex_extract` / `regex_findall`。
@@ -75,6 +75,7 @@
   - 默认非交互：流式读取 stdout/stderr，直到 SSH 通道返回 exit-status；返回 `stdout/stderr/exit_code/channel_id/exited`，非零退出码失败。
   - `interactive=true`：PTY 模式，idle_timeout 无输出后返回当前输出与 `channel_id`；不强制等待退出。
   - 跳板机模式：非交互命令通过唯一标记（start/exit）分割目标 PTY shell 输出并解析退出码；交互命令使用 `channel_id="jump-shell"`。
+- `ssh_exec` 非交互命令退出后会 drain stdout/stderr 残留缓冲，避免大输出（如 165KB JSON）尾部截断。
 - 交互：`ssh_send(session, channel_id, data, newline?)`、`ssh_read(session, channel_id, idle_timeout?)`、`ssh_close_channel`。
 - 文件平台联动：`upload_file` / `download_file` 单文件互通；`upload_dir` / `download_dir` 递归目录互通；直连用 SFTP，jump shell 用 base64（目录下载用 `find` 枚举）。
 - SSH stdout/stderr/交互输出 SHALL 过滤 ANSI 转义序列（颜色/控制码）；jump shell 非交互命令输出 SHALL 剔除末尾命令提示符行。

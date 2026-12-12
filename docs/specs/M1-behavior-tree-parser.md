@@ -233,3 +233,8 @@ class RefNode(Node):
 
 - Define 顶层 `overwrite` 为布尔（默认 true）；`false` 时仅在变量未定义时赋值。
 - Debug 的 `variables` 为 ASCII 变量名列表；解析为 `DebugNode`，不参与槽位展开。
+
+
+### Parallel body 输出作用域
+
+静态作用域校验 SHALL 收集 Parallel body 内的 returns/Define/Action 赋值名；Parallel 后续节点可读取这些变量，不应误报 `get_undeclared`。

@@ -61,3 +61,6 @@ transform 插件 SHALL 提供 `concat`（顺序拼接 a~e，可指定 separator�
 
 
 `find_one` SHALL 支持 `return_record=true` 返回完整匹配字典，否则返回 `target_field`。
+
+
+`transform` SHALL 提供 `flatten_dict(data)`：嵌套 dict 展平为 dot-notation，list 用 `[i]`，返回 `{key, value}` 列表；叶子值转字符串。
