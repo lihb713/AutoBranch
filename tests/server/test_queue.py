@@ -113,3 +113,46 @@ def test_queued_run_restarts_as_interrupted(tmp_path):
     assert fresh.get(Run, run_id).failure_reason == "interrupted"
     fresh.close()
     service.shutdown()
+
+
+def test_reap_stale_running_run(tmp_path):
+    from datetime import timedelta
+
+    from sqlalchemy import update
+
+    from autobranch.config import RunOptions
+    from autobranch.server.models import Run
+    from autobranch.timeutil import now_local_naive
+
+    service = RunService(
+        BlockingEngine(),
+        tmp_path / "reports",
+        AutoBranchConfig(run=RunOptions(max_run_seconds=1)),
+    )
+    configure_database(tmp_path / "stale.db")
+    db = session_factory()()
+    tree = Tree(name="stale", content=make_tree_yaml("stale"))
+    db.add(tree)
+    db.commit()
+    db.refresh(tree)
+    run = Run(
+        tree_id=tree.id,
+        status="running",
+        content_snapshot=tree.content,
+        tree_name_snapshot=tree.name,
+        tree_content_hash="",
+        inputs={},
+    )
+    db.add(run)
+    db.commit()
+    db.refresh(run)
+    old = now_local_naive() - timedelta(seconds=10)
+    db.execute(update(Run).where(Run.id == run.id).values(updated_at=old))
+    db.commit()
+
+    assert service.reap_stale_runs() == 1
+    db.expire_all()
+    stale = db.get(Run, run.id)
+    assert stale.status == "failure"
+    assert "执行超时被回收" in (stale.failure_reason or "")
+    db.close()

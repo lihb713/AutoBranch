@@ -92,6 +92,7 @@ class RunOptions:
     :param report_dir: 报告持久化根目录。
     :param page_var: ``open`` 写入的页面引用变量名（传 M5）。
     :param budget_limit: 语义图 token 预算上限（None 不检测）。
+    :param max_run_seconds: 单次执行最大时长；超时后由 run watchdog 置失败。
     """
 
     timeout: float | None = 240.0
@@ -103,6 +104,7 @@ class RunOptions:
     report_dir: str = DEFAULT_REPORT_DIR
     page_var: str = "page"
     budget_limit: int | None = None
+    max_run_seconds: float = 7200.0
 
     @classmethod
     def from_dict(cls, data: dict[str, Any]) -> RunOptions:
@@ -118,6 +120,9 @@ class RunOptions:
             report_dir=str(data.get("report_dir", cls.report_dir)),
             page_var=str(data.get("page_var", cls.page_var)),
             budget_limit=int(budget) if budget is not None else None,
+            max_run_seconds=float(
+                data.get("max_run_seconds", cls.max_run_seconds)
+            ),
         )
 
 

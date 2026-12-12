@@ -125,6 +125,8 @@ class ExecStateOut:
     variables: list[dict]    # blackboard 变量快照 [{path, type, value}]（§5.3 扩展，供前端变量黑板）
 ```
 
+- **DB 并发**：SQLite 启用 WAL/busy_timeout，连接池扩大；文档库会话不可用返回 503，不降级为空 resolver。
+- **执行 watchdog**：`run.max_run_seconds`（默认 7200）超时 running 置 failure；启动 `mark_interrupted` 清理 pending/running 遗留实例。
 - **出参完整存储**：`runs.outputs` 经 `_json_safe_type` 递归转换（保留 dict/list，`PageRef`→`{page_id,url}`，其他对象→`str`），**不截断**；最终出参完整返回。
 - **变量 JSON 安全**：`variables[].value` 在响应前经 `_json_safe_output` 序列化（标量原样、`PageRef`→`{page_id,url}`、其他对象→`str` 截断），并返回 `truncated`/`full_length`，避免 `SSHConnection` 等 generics 变量导致 `/state` 500。
 - `completed` 元素字段：node_type/node_desc/result/timestamp/action_call/condition_result/page_url/screenshot_path/node_id/parallel（并行标签；LLM 推理数据在 trace 报告中提供，不在轮询负载内）。

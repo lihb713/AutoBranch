@@ -11,20 +11,20 @@ from autobranch.parser.errors import InvalidDocumentError
 from autobranch.parser.models import CheckIssue, DocumentSource, ParseResult
 from autobranch.parser.parser import BehaviorTreeParser
 from autobranch.parser.refs import MappingResolver
-from autobranch.server.errors import CheckValidationError
+from autobranch.server.errors import AppError, CheckValidationError
 from autobranch.server.schemas.check import CheckIssueOut, CheckReportOut
 
 _DEFAULT_DOC_ID = "文档"
 
 
 def _resolver() -> MappingResolver:
-    """跨文档引用解析器：DB-backed 文档库；无 DB 时回落空 MappingResolver。"""
-    try:
-        from autobranch.server.services.doclib import DbResolver
+    """跨文档引用解析器：DB-backed 文档库；不可用时明确失败，不能降级为空解析器。"""
+    from autobranch.server.services.doclib import DbResolver
 
+    try:
         return DbResolver.from_session()
-    except RuntimeError:
-        return MappingResolver({})
+    except Exception as exc:  # noqa: BLE001 - 基础设施故障不能伪装成 missing_doc
+        raise AppError(503, f"文档库会话不可用: {exc}") from exc
 
 
 def _parse(

@@ -43,13 +43,17 @@ INVALID_CASES = [
 
 
 def test_valid_document_passes():
-    result = validate_document(VALID_YAML, "冒烟流程")
+    result = validate_document(
+        VALID_YAML, "冒烟流程", resolver=MappingResolver({})
+    )
     assert result.tree.name == "冒烟流程"
     assert result.checks.ok
 
 
 def test_check_report_builder_ok():
-    report = CheckReportBuilder.build(VALID_YAML, "冒烟流程")
+    report = CheckReportBuilder.build(
+        VALID_YAML, "冒烟流程", resolver=MappingResolver({})
+    )
     assert report.ok is True
     assert report.issues == []
 
@@ -57,7 +61,7 @@ def test_check_report_builder_ok():
 @pytest.mark.parametrize("doc, code_prefix, rule_name", INVALID_CASES)
 def test_invalid_document_rejected(doc, code_prefix, rule_name):
     with pytest.raises(CheckValidationError) as exc_info:
-        validate_document(doc, "文档")
+        validate_document(doc, "文档", resolver=MappingResolver({}))
     issues = exc_info.value.detail
     assert issues, "错误清单不应为空"
     assert any(i["code"].startswith(code_prefix) for i in issues)
@@ -67,7 +71,9 @@ def test_invalid_document_rejected(doc, code_prefix, rule_name):
 
 def test_invalid_document_detail_readable():
     with pytest.raises(CheckValidationError) as exc_info:
-        validate_document(INVALID_REF_YAML, "坏文档")
+        validate_document(
+            INVALID_REF_YAML, "坏文档", resolver=MappingResolver({})
+        )
     issues = exc_info.value.detail
     assert issues[0]["code"] == "ref.missing_doc"
     assert "不存在的文档" in issues[0]["message"]
@@ -75,14 +81,16 @@ def test_invalid_document_detail_readable():
 
 
 def test_check_report_builder_invalid():
-    report = CheckReportBuilder.build(INVALID_LOOP_YAML, "死循环")
+    report = CheckReportBuilder.build(
+        INVALID_LOOP_YAML, "死循环", resolver=MappingResolver({})
+    )
     assert report.ok is False
     assert any(issue.code == "repeat.max_missing" for issue in report.issues)
 
 
 def test_not_a_document_returns_422():
     with pytest.raises(CheckValidationError) as exc_info:
-        validate_document("[1, 2, 3]", "x")
+        validate_document("[1, 2, 3]", "x", resolver=MappingResolver({}))
     issues = exc_info.value.detail
     assert issues[0]["code"] == "structure.invalid_document"
     assert "yaml" in issues[0]["message"].lower() or "行为树" in issues[0]["message"]
@@ -95,6 +103,27 @@ def test_validation_consistent_with_parser():
     )
     assert not result.checks.ok
     with pytest.raises(CheckValidationError) as exc_info:
-        validate_document(INVALID_REF_YAML, "坏文档")
+        validate_document(
+            INVALID_REF_YAML, "坏文档", resolver=MappingResolver({})
+        )
     codes = {i["code"] for i in exc_info.value.detail}
     assert codes == {i.code for i in result.checks.issues}
+
+
+def test_resolver_failure_is_infrastructure_error(monkeypatch):
+    from autobranch.server.errors import AppError
+    from autobranch.server.services import validation
+
+    def broken():
+        raise RuntimeError("session factory unavailable")
+
+    monkeypatch.setattr(
+        "autobranch.server.services.doclib.DbResolver.from_session", broken
+    )
+    try:
+        validation.validate_document(VALID_YAML, "冒烟流程")
+    except AppError as exc:
+        assert exc.status_code == 503
+        assert "文档库会话不可用" in exc.detail
+    else:
+        raise AssertionError("expected AppError 503")

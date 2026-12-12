@@ -114,6 +114,7 @@ conda run -n autobranch python -m playwright install chromium
 | `AUTOBRANCH_REPORT_DIR` | 报告/截图持久化目录（默认 `data/reports`） |
 
 > 配置项：
+> - `max_run_seconds`（`run` 下，默认 7200）：单次执行最大时长，超时由 watchdog 置失败；
 > - `max_concurrent_runs`（顶层，默认 3）：服务端**执行并发上限**（同时最多运行 N 个执行实例，超出的进入 FIFO 排队）。
 > - `experience_feedback`（顶层，默认 true）：**经验回灌开关**（关闭时不采集也不注入）。
 > - `experience_retention`（顶层，默认 5）：**经验老化**——每个匹配组（同树同入参同节点）只保留最近 N 条经验。

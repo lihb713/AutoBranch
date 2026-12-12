@@ -129,13 +129,13 @@ class EmbeddedEngineService(EngineService):
     # ------------------------------------------------------------- 抽象接口
 
     def _make_resolver(self) -> MappingResolver:
-        """跨文档引用解析器：DB-backed 文档库；无 DB 时回落空 MappingResolver。"""
-        try:
-            from autobranch.server.services.doclib import DbResolver
+        """跨文档引用解析器：DB 不可用时明确失败，不能降级为空解析器。"""
+        from autobranch.server.services.doclib import DbResolver
 
+        try:
             return DbResolver.from_session()
-        except RuntimeError:
-            return MappingResolver({})
+        except Exception as exc:  # noqa: BLE001
+            raise RuntimeError(f"文档库会话不可用: {exc}") from exc
 
     def run(
         self,

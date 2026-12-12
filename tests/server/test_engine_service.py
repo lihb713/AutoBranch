@@ -68,6 +68,9 @@ def test_embedded_engine_builds_default_engine():
 
 
 def test_embedded_engine_runs_with_mock_leaf(tmp_path):
+    from autobranch.server.db import configure_database
+
+    configure_database(tmp_path / "engine.db")
     report_root = tmp_path / "reports"
 
     def factory(run_id, report_root):

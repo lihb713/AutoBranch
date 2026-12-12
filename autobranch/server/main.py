@@ -143,6 +143,8 @@ def create_app(
             sys.stderr.write(f"[plugin] {plugin.name} 路由注册失败: {exc}\n")
 
     run_service.mark_interrupted()
+    run_service.reap_stale_runs()
+    run_service.start_watchdog()
 
     return app
 

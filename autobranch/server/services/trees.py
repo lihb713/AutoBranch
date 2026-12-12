@@ -240,7 +240,12 @@ class TreeService:
         self._assert_returns_preserved(before, after_normalize)
         content = self._rename_content(content, target_name)
         # 校验使用即将发布的内容（由本服务注入 resolver；ref 目标需正式版）
-        validate_document(content, target_name, registry=self.registry)
+        validate_document(
+            content,
+            target_name,
+            resolver=self._resolver(),
+            registry=self.registry,
+        )
         tree.name = target_name
         tree.content = content
         tree.description = target_description

@@ -105,10 +105,17 @@ def delete_tree(tree_id: int, service: TreeServiceDep):
 
 
 @router.post("/{tree_id}/check", response_model=CheckReportOut)
-def check_tree(tree_id: int, service: TreeServiceDep):
+def check_tree(tree_id: int, service: TreeServiceDep, db: DbSession):
     """清晰度校验（复用 M2）：返回校验报告，不落库。"""
     tree = service.get(tree_id)
-    return CheckReportBuilder.build(tree.content, tree.name, registry=service.registry)
+    from autobranch.server.services.doclib import DbResolver
+
+    return CheckReportBuilder.build(
+        tree.content,
+        tree.name,
+        resolver=DbResolver(db),
+        registry=service.registry,
+    )
 
 
 @router.post("/{tree_id}/run", response_model=RunStartOut, status_code=status.HTTP_202_ACCEPTED)

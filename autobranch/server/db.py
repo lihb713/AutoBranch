@@ -34,7 +34,11 @@ def configure_database(db_path: str | Path) -> None:
     resolved.parent.mkdir(parents=True, exist_ok=True)
     engine = create_engine(
         f"sqlite:///{resolved.as_posix()}",
-        connect_args={"check_same_thread": False},
+        connect_args={"check_same_thread": False, "timeout": 30},
+        pool_size=10,
+        max_overflow=20,
+        pool_timeout=30,
+        pool_pre_ping=True,
     )
     event.listen(engine, "connect", _enable_foreign_keys)
     _engine = engine
@@ -205,6 +209,11 @@ def _ensure_tree_description_column(engine: Engine) -> None:
 def _enable_foreign_keys(dbapi_connection, _connection_record) -> None:
     cursor = dbapi_connection.cursor()
     cursor.execute("PRAGMA foreign_keys=ON")
+    # API 查询与执行线程共享同一 SQLite 文件：WAL 允许读写并行，
+    # busy_timeout 避免瞬时锁竞争直接耗尽连接池/抛 database is locked。
+    cursor.execute("PRAGMA journal_mode=WAL")
+    cursor.execute("PRAGMA busy_timeout=30000")
+    cursor.execute("PRAGMA synchronous=NORMAL")
     cursor.close()
 
 

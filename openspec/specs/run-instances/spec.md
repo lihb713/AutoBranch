@@ -228,3 +228,8 @@
 #### Scenario: 超长最终出参
 - **WHEN** 行为树输出超过 2000 字符
 - **THEN** `GET /api/runs/{id}` 返回完整值，不包含截断省略
+
+
+### Requirement: 执行 watchdog 与基础设施故障
+
+系统 SHALL 在文档库会话不可用时返回 503，不得降级为空 resolver 造成伪 missing_doc。系统 SHALL 在启动时清理 pending/running 遗留实例，并对超过 max_run_seconds 仍 running 的实例置 failure。

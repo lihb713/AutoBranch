@@ -22,6 +22,7 @@ import logging
 import threading
 from collections.abc import Callable
 from concurrent.futures import ThreadPoolExecutor
+from datetime import timedelta
 from pathlib import Path
 
 from sqlalchemy import delete, func, select
@@ -43,6 +44,7 @@ from autobranch.server.schemas.run import (
 from autobranch.server.services.engine import EngineService
 from autobranch.server.services.reports import ReportService
 from autobranch.server.services.validation import validate_document
+from autobranch.timeutil import now_local_naive
 
 logger = logging.getLogger(__name__)
 
@@ -247,9 +249,12 @@ class RunService:
         self._config = config
         self._reports = ReportService(report_root)
         self._max_concurrent = max(1, config.max_concurrent_runs)
+        self._max_run_seconds = max(1.0, float(config.run.max_run_seconds))
         self._executor: ThreadPoolExecutor | None = None
         self._sched_lock = threading.Lock()
         self._on_run_complete: Callable[[int, str], None] | None = None
+        self._watchdog_stop = threading.Event()
+        self._watchdog_thread: threading.Thread | None = None
 
     @property
     def max_concurrent_runs(self) -> int:
@@ -261,11 +266,61 @@ class RunService:
         self._on_run_complete = callback
 
     def shutdown(self) -> None:
-        """释放线程池（应用关闭时调用；不等待在跑任务）。"""
+        """停止 watchdog 并释放线程池（应用关闭时调用；不等待在跑任务）。"""
+        self._watchdog_stop.set()
+        thread = self._watchdog_thread
+        if thread is not None and thread.is_alive():
+            thread.join(timeout=2)
+        self._watchdog_thread = None
         with self._sched_lock:
             if self._executor is not None:
                 self._executor.shutdown(wait=False, cancel_futures=True)
                 self._executor = None
+
+    def start_watchdog(self) -> None:
+        """启动 run 级 stale watchdog（幂等）。"""
+        if self._watchdog_thread is not None and self._watchdog_thread.is_alive():
+            return
+        self._watchdog_stop.clear()
+        self._watchdog_thread = threading.Thread(
+            target=self._watchdog_loop,
+            name="run-watchdog",
+            daemon=True,
+        )
+        self._watchdog_thread.start()
+
+    def _watchdog_loop(self) -> None:
+        while not self._watchdog_stop.wait(30.0):
+            try:
+                self.reap_stale_runs()
+            except Exception:
+                logger.exception("run watchdog 回收失败")
+
+    def reap_stale_runs(self) -> int:
+        """回收超过 max_run_seconds 仍 running 的实例（进程内 watchdog/启动时）。"""
+        db = session_factory()()
+        try:
+            cutoff = now_local_naive() - timedelta(seconds=self._max_run_seconds)
+            runs = db.scalars(
+                select(Run).where(
+                    Run.status == "running",
+                    Run.updated_at < cutoff,
+                )
+            ).all()
+            ids: list[int] = []
+            for run in runs:
+                run.status = "failure"
+                run.failure_reason = (
+                    f"执行超时被回收（超过 {self._max_run_seconds:g} 秒）"
+                )
+                ids.append(run.id)
+            if ids:
+                db.commit()
+                for run_id in ids:
+                    self._notify_complete(run_id, "failure")
+            return len(ids)
+        finally:
+            db.close()
 
     # ------------------------------------------------------------- 触发
 
@@ -317,7 +372,6 @@ class RunService:
         from autobranch.server.services.doclib import DbResolver
         from autobranch.server.services.normalize import normalize_tree_content
         from autobranch.server.services.validation import validate_document
-
         tree = db.get(Tree, tree_id)
         if tree is None:
             raise AppError(404, f"行为树不存在 (id={tree_id})")
@@ -329,7 +383,12 @@ class RunService:
         if normalized != tree.content:
             tree.content = normalized
             db.commit()
-        validate_document(tree.content, tree.name, registry=self._registry)
+        validate_document(
+            tree.content,
+            tree.name,
+            resolver=DbResolver(db),
+            registry=self._registry,
+        )
         validate_run_inputs(tree.content, inputs)
         return self.start(
             db,
@@ -459,6 +518,11 @@ class RunService:
         if getattr(result, "exec_report", None) is not None and result.exec_report.path:
             report_path = self._reports.rel_path(result.exec_report.path)
         run = db.get(Run, run_id)
+        if run is None:
+            return
+        # watchdog 已回收的实例不能再被迟到线程覆盖为 success。
+        if run.status == "failure":
+            return
         run.status = status
         run.failure_reason = result.failure_reason if status == "failure" else None
         run.outputs = (
