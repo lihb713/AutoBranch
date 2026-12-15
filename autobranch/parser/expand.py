@@ -234,13 +234,18 @@ def _check_get_defined(
             walk(node.body)
         elif isinstance(node, (ForEachNode, ParallelNode)):
             local = set(defined)
+            # Parallel 的 body 输出属于线程帧，父帧只通过 collect.target 接收；
+            # 但 body 内部后续节点仍需看到本线程的赋值名。
+            if isinstance(node, ParallelNode):
+                if node.body is not None:
+                    local |= _collect_output_assignment_names_ir(node.body)
             for name, value in node.variables:
                 for ref, loc in _collect_value_get_refs(value, node.loc):
                     if ref not in defined:
                         ctx.add_issue(
                             "scope",
                             "get_undeclared",
-                            f"ForEach 变量 '{name}' 读取的变量 '{ref}' 未定义",
+                            f"ForEach/Parallel 变量 '{name}' 读取的变量 '{ref}' 未定义",
                             loc,
                         )
                 local.add(name)
@@ -291,9 +296,12 @@ def _collect_output_assignment_names_ir(node: Node) -> set[str]:
         if node.until is not None:
             names |= _collect_output_assignment_names_ir(node.until)
         names |= _collect_output_assignment_names_ir(node.body)
-    elif isinstance(node, (ForEachNode, ParallelNode)):
+    elif isinstance(node, ForEachNode):
         if node.body is not None:
             names |= _collect_output_assignment_names_ir(node.body)
+    elif isinstance(node, ParallelNode):
+        if node.collect_target:
+            names.add(node.collect_target)
     return names
 
 

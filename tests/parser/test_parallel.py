@@ -49,7 +49,7 @@ def test_parallel_invalid_options():
     assert "collect" in messages
 
 
-def test_parallel_body_outputs_are_known_after_node():
+def test_parallel_collect_target_is_known_after_node():
     result = parse(
         DocumentSource(
             id="t",
@@ -60,16 +60,49 @@ nodes:
   n2:
     type: Parallel
     variables: {item: "[1,2]"}
+    collect: {target: register_results, fields: [register_result]}
     body: n3
   n3:
     type: FunctionCall
     function: compute.add
     args: ["1", "2"]
     returns: {register_result: int}
-  n4: {type: Action, description: "处理 Param.register_result"}
+  n4: {type: Action, description: "处理 Param.register_results"}
 root: n1
 """,
         ),
         None,
     )
     assert result.checks.ok, result.checks.issues
+
+
+def test_parallel_body_local_output_known_inside_body_only():
+    result = parse(
+        DocumentSource(
+            id="t",
+            data="""tree: t
+nodes:
+  n1: {type: Root, body: seq}
+  seq: {type: Sequence, actions: [n2, n4]}
+  n2:
+    type: Parallel
+    variables: {item: "[1,2]"}
+    body: body_seq
+  body_seq: {type: Sequence, actions: [n3, n5]}
+  n3:
+    type: FunctionCall
+    function: compute.add
+    args: ["1", "2"]
+    returns: {local_result: int}
+  n5: {type: Action, description: "使用 Param.local_result"}
+  n4: {type: Action, description: "使用 Param.local_result"}
+root: n1
+""",
+        ),
+        None,
+    )
+    messages = [issue.message for issue in result.checks.issues]
+    assert any("Param.local_result" not in m and "local_result" in m for m in messages)
+    # 只有 Parallel 之后的节点误报；body 内 n5 不应误报。
+    locs = [issue.loc.path for issue in result.checks.issues if "local_result" in issue.message]
+    assert locs == ["nodes/n4"]

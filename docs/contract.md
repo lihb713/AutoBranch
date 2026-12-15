@@ -374,7 +374,7 @@ n_parallel:
 - `max_concurrency` 为正整数（默认 4）。
 - `on_failure=continue`：部分失败仍 SUCCESS，全部失败 FAILURE；`abort`：任一失败 FAILURE。
 - `collect.target` 指定父帧结果变量；`collect.fields` 指定从每个线程帧收集的变量名。结果是字典列表，按迭代顺序，每项包含 item 名与收集字段；字段缺失为 null。
-- 收集结果在 Parallel 结束后统一写入父帧，是 Parallel 唯一的父帧变量写入。
+- 收集结果在 Parallel 结束后统一写入父帧，是 Parallel 唯一的父帧变量写入。静态作用域校验中，`collect.target` 对后续节点可见；body 内局部输出只对 body 内可见。
 - 所有子节点报告带 `parallel` 标签（`Parallel#N[迭代]`）；Parallel 报告 details 含成功/失败数与逐项结果。
 - 并发插件需线程安全；浏览器页面操作不建议并发。
 

@@ -235,6 +235,6 @@ class RefNode(Node):
 - Debug 的 `variables` 为 ASCII 变量名列表；解析为 `DebugNode`，不参与槽位展开。
 
 
-### Parallel body 输出作用域
+### Parallel 输出作用域
 
-静态作用域校验 SHALL 收集 Parallel body 内的 returns/Define/Action 赋值名；Parallel 后续节点可读取这些变量，不应误报 `get_undeclared`。
+Parallel body 内的 returns/Define/Action 赋值名属于线程帧，只在 body 内可见；父帧只通过 `collect.target` 接收结果。静态作用域校验 SHALL 将 `collect.target` 计入 Parallel 之后的可见变量，同时不把 body 局部输出泄漏为父帧变量。
